@@ -485,6 +485,41 @@ _tmux_enter() {
     exec tmux attach -t "$1"
 }
 
+# Pre-accept Claude Code's first-run prompts (workspace trust and external
+# CLAUDE.md imports) for a worktree, so a fresh worktree doesn't ask every time.
+# ~/.claude.json is shared with every live Claude session, so: serialise our own
+# writers with flock, keep the read-modify-write to a single jq+mv, and verify
+# afterwards (retrying) in case another session's write dropped the entry.
+# Best-effort only: never fail kd over this.
+seed_claude_trust() {
+    local wt="$1"
+    local cfg="${CLAUDE_CONFIG_FILE:-$HOME/.claude.json}"
+    command -v jq >/dev/null 2>&1 && command -v flock >/dev/null 2>&1 || return 0
+    [ -f "$cfg" ] || return 0
+
+    local check='.projects[$p] | (.hasTrustDialogAccepted and .hasClaudeMdExternalIncludesApproved)'
+    local i tmp
+    for i in 1 2 3; do
+        jq -e --arg p "$wt" "$check" "$cfg" >/dev/null 2>&1 && return 0
+        (
+            flock -w 5 9 || exit 0
+            tmp="$(mktemp "$cfg.kd.XXXXXX")" || exit 0
+            if jq --arg p "$wt" '
+                .projects[$p] = ((.projects[$p] // {}) + {
+                    hasTrustDialogAccepted: true,
+                    hasClaudeMdExternalIncludesApproved: true,
+                    hasClaudeMdExternalIncludesWarningShown: true
+                })' "$cfg" > "$tmp" 2>/dev/null; then
+                mv "$tmp" "$cfg"
+            else
+                rm -f "$tmp"
+            fi
+        ) 9>"$cfg.kd.lock"
+        sleep 0.5
+    done
+    return 0
+}
+
 cmd_tmux() {
     local name="$1"
     setup_env
@@ -510,6 +545,9 @@ cmd_tmux() {
     if tmux has-session -t "$session" 2>/dev/null; then
         _tmux_enter "$session"
     fi
+
+    # Only the Claude CLI has these prompts.
+    [ "${agent%% *}" = "claude" ] && seed_claude_trust "$worktree"
 
     # Panes inherit the tmux server's environment, not ours. The server is
     # often started by the tmux-anchor unit with a bare environment, so
