@@ -47,6 +47,8 @@ Every worktree that `kd up` / `kd wt` creates is also made usable and tidy:
 
 Every pane gets `KTD_INSTANCE`, `SYNC_REPO`, `KTD_HOME` and `KOHA_DIR`, so tests, builds and git target the right instance and branch. `KD_AGENT` may include arguments (`KD_AGENT="opencode --foo"`); its binary is checked before the session is created. `kd` also keeps a detached `_anchor` tmux session rooted at `$HOME` so that removing a worktree can never leave the tmux server with a stale working directory.
 
+When `KD_AGENT` is `claude`, `kd tmux` first pre-accepts Claude Code's workspace-trust and external-`CLAUDE.md`-imports prompts for the worktree by writing the flags into `~/.claude.json` (serialised with `flock`, verified and retried, best-effort: needs `jq` and `flock`, and never fails `kd`). Set `CLAUDE_CONFIG_FILE` to point at a different config file.
+
 If your shell rc exports `SYNC_REPO`, only *default* it (`export SYNC_REPO=${SYNC_REPO:-…}`) or it will overwrite the per-worktree value in the terminal pane.
 
 ### kd list
