@@ -31,6 +31,10 @@ ktd --name "${KTD_INSTANCE:-kohadev}" --shell --run 'prove -r t/db_dependent/'
 npx cypress run --spec "t/cypress/integration/path/to/spec.ts"
 ```
 
+## Manual documentation
+
+When preparing a Bugzilla submission for a patch that changes anything users can see, remind me to run `/koha-manual <bug>` so a manual merge request can go with it. If the patch changes later (QA follow-ups, or on push to main), remind me to recheck the manual text.
+
 ## Reference
 
 docs/testing.md — full test commands, `.only`/`.skip`, code quality checks
